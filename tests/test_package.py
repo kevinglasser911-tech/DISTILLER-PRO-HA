@@ -42,7 +42,7 @@ class PackageTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError): api.validate_host(host)
     def test_package(self):
         manifest=json.loads((COMP/'manifest.json').read_text())
-        self.assertEqual(manifest['domain'],COMP.name); self.assertEqual(manifest['version'],'0.2.1')
+        self.assertEqual(manifest['domain'],COMP.name); self.assertEqual(manifest['version'],'0.2.2')
         self.assertEqual(manifest['iot_class'],'local_polling')
         self.assertEqual(list(manifest),['domain','name']+sorted(set(manifest)-{'domain','name'}))
         self.assertTrue((ROOT/'hacs.json').exists())
@@ -57,3 +57,18 @@ class PackageTest(unittest.IsolatedAsyncioTestCase):
         for name in ['icon','logo','dark_icon','dark_logo']:
             for scale in ['', '@2x']:
                 self.assertTrue((COMP/'brand'/f'{name}{scale}.png').read_bytes().startswith(b'\x89PNG'))
+
+class NameTest(unittest.TestCase):
+    def test_labels(self):
+        spec = importlib.util.spec_from_file_location('names', COMP/'names.py')
+        mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        sample = {'names':['Куб','Колонна','Холодильник']}
+        self.assertEqual(mod.entity_label(sample,'t1','Канал 1'),'Куб')
+        self.assertEqual(mod.entity_label(sample,'rate2','Тренд 2'),'Тренд · Колонна')
+        self.assertEqual(mod.entity_label(sample,'sensor3','Датчик 3'),'Датчик · Холодильник')
+        sample['names'][0]='Бак'
+        self.assertEqual(mod.entity_label(sample,'t1','Канал 1'),'Бак')
+        self.assertEqual(mod.entity_label(sample,'battery','Заряд'),'Заряд')
+        for bad in [{},{'names':'bad'},{'names':['Куб',None,'Третий']}]:
+            self.assertIsNone(mod.channel_names(bad))
+            self.assertEqual(mod.entity_label(bad,'t1','Канал 1'),'Канал 1')

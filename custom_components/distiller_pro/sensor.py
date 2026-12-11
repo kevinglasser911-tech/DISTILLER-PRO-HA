@@ -2,6 +2,7 @@
 from homeassistant.components.sensor import SensorEntity
 from . import DOMAIN
 from .entity import DistillerEntity
+from .names import entity_label
 PARALLEL_UPDATES = 0
 
 DESCRIPTIONS = [
@@ -38,11 +39,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class DistillerSensor(DistillerEntity, SensorEntity):
     def __init__(self, coordinator, entry, key, name, unit, device_class, state_class):
-        if key in ("t1", "t2", "t3"):
-            names = coordinator.data.get("names", [])
-            index = int(key[1]) - 1
-            if len(names) > index and isinstance(names[index], str) and names[index]:
-                name = names[index]
+        name = entity_label(coordinator.data, key, name)
         super().__init__(coordinator, entry, key, name)
         self._attr_native_unit_of_measurement = unit
         self._attr_device_class = device_class
