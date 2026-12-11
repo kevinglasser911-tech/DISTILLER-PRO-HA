@@ -57,3 +57,7 @@
 - Обновление интеграции не перепрошивает ESP32.
 
 [Основной проект DISTILLER PRO](https://github.com/kevinglasser911-tech/DISTILLER-PRO)
+
+### Если в каталоге не видна иконка
+
+В релиз включены локальные PNG для светлой и тёмной темы (`custom_components/distiller_pro/brand/`). Home Assistant 2026.3+ поддерживает такие изображения. Некоторые версии HACS используют прежний CDN и могут показывать заглушку, даже если локальная иконка установлена. После установки или обновления перезапустите Home Assistant и обновите страницу браузера. См. [официальное описание brand API](https://contributors.home-assistant.io/blog/2026/02/24/brands-proxy-api/) и [обсуждение HACS](https://github.com/hacs/integration/issues/5179).

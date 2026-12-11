@@ -44,6 +44,7 @@ class PackageTest(unittest.IsolatedAsyncioTestCase):
         manifest=json.loads((COMP/'manifest.json').read_text())
         self.assertEqual(manifest['domain'],COMP.name); self.assertEqual(manifest['version'],'0.2.1')
         self.assertEqual(manifest['iot_class'],'local_polling')
+        self.assertEqual(list(manifest),['domain','name']+sorted(set(manifest)-{'domain','name'}))
         self.assertTrue((ROOT/'hacs.json').exists())
         keys=[]
         for p in COMP.glob('*.py'): ast.parse(p.read_text())
@@ -53,4 +54,6 @@ class PackageTest(unittest.IsolatedAsyncioTestCase):
                 if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='DESCRIPTIONS' for t in n.targets): keys.extend(x[0] for x in ast.literal_eval(n.value))
         self.assertEqual(len(keys),30); self.assertEqual(len(set(keys)),30)
         for lang in ['en','ru']: json.loads((COMP/'translations'/f'{lang}.json').read_text())
-        self.assertTrue((COMP/'brand/icon.png').read_bytes().startswith(b'\x89PNG'))
+        for name in ['icon','logo','dark_icon','dark_logo']:
+            for scale in ['', '@2x']:
+                self.assertTrue((COMP/'brand'/f'{name}{scale}.png').read_bytes().startswith(b'\x89PNG'))

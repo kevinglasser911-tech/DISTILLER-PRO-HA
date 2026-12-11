@@ -23,6 +23,8 @@ jobs:
           for name in icon logo; do
             cairosvg assets/$name.svg -o custom_components/distiller_pro/brand/$name.png
             cairosvg assets/$name.svg -s 2 -o custom_components/distiller_pro/brand/$name@2x.png
+            cp custom_components/distiller_pro/brand/$name.png custom_components/distiller_pro/brand/dark_$name.png
+            cp custom_components/distiller_pro/brand/$name@2x.png custom_components/distiller_pro/brand/dark_$name@2x.png
           done
       - run: python -m unittest discover -s tests -v
       - uses: actions/upload-artifact@v4
@@ -30,9 +32,14 @@ jobs:
           name: brand
           path: custom_components/distiller_pro/brand/*.png
   hassfest:
+    needs: test
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: brand
+          path: custom_components/distiller_pro/brand
       - uses: home-assistant/actions/hassfest@master
   publish:
     needs: [test, hassfest]
