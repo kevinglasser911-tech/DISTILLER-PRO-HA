@@ -1,0 +1,56 @@
+import ast
+import importlib.util
+import json
+import unittest
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+COMP=ROOT/'custom_components/distiller_pro'
+spec=importlib.util.spec_from_file_location('distiller_api_test',COMP/'api.py')
+api=importlib.util.module_from_spec(spec); spec.loader.exec_module(api)
+KEY='a'*32
+class Response:
+    def __init__(self,status,data): self.status=status; self.data=data
+    async def __aenter__(self): return self
+    async def __aexit__(self,*args): return False
+    def raise_for_status(self):
+        if self.status>=400: raise ValueError('HTTP error')
+    async def json(self): return self.data
+class Session:
+    def __init__(self,status=200,data=None):
+        self.response=Response(status,data or {'schema':1,'id':'0123456789ab','state':{'firmware':'V1.1.26-C3'}})
+    def get(self,url,**kw):
+        assert url=='http://192.168.1.50/api/ha/local/state'
+        assert kw['headers']=={'X-Thermo-Key':KEY}
+        assert kw['allow_redirects'] is False
+        assert kw['timeout'].total==5
+        return self.response
+class PackageTest(unittest.IsolatedAsyncioTestCase):
+    async def test_success(self): self.assertEqual((await api.fetch_state(Session(),'192.168.1.50',KEY))['schema'],1)
+    async def test_forbidden(self):
+        with self.assertRaises(api.InvalidAuth): await api.fetch_state(Session(403),'192.168.1.50',KEY)
+    async def test_bad_key(self):
+        with self.assertRaises(api.InvalidAuth): await api.fetch_state(Session(),'192.168.1.50','wrong')
+    async def test_bad_schema(self):
+        with self.assertRaises(ValueError): await api.fetch_state(Session(data={'schema':2}),'192.168.1.50',KEY)
+    async def test_bad_identity(self):
+        with self.assertRaises(ValueError): await api.fetch_state(Session(data={'schema':1,'id':'bad','state':{'firmware':'x'}}),'192.168.1.50',KEY)
+    async def test_redirect(self):
+        with self.assertRaises(ValueError): await api.fetch_state(Session(302),'192.168.1.50',KEY)
+    def test_private_host(self):
+        self.assertEqual(api.validate_host('192.168.1.50'),'192.168.1.50')
+        for host in ['8.8.8.8','127.0.0.1','169.254.1.1','0.0.0.0','http://192.168.1.50']:
+            with self.assertRaises(ValueError): api.validate_host(host)
+    def test_package(self):
+        manifest=json.loads((COMP/'manifest.json').read_text())
+        self.assertEqual(manifest['domain'],COMP.name); self.assertEqual(manifest['version'],'0.2.1')
+        self.assertEqual(manifest['iot_class'],'local_polling')
+        self.assertTrue((ROOT/'hacs.json').exists())
+        keys=[]
+        for p in COMP.glob('*.py'): ast.parse(p.read_text())
+        for name in ['sensor.py','binary_sensor.py']:
+            tree=ast.parse((COMP/name).read_text())
+            for n in tree.body:
+                if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='DESCRIPTIONS' for t in n.targets): keys.extend(x[0] for x in ast.literal_eval(n.value))
+        self.assertEqual(len(keys),30); self.assertEqual(len(set(keys)),30)
+        for lang in ['en','ru']: json.loads((COMP/'translations'/f'{lang}.json').read_text())
+        self.assertTrue((COMP/'brand/icon.png').read_bytes().startswith(b'\x89PNG'))

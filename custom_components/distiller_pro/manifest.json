@@ -1,0 +1,14 @@
+{
+  "domain": "distiller_pro",
+  "name": "DISTILLER PRO",
+  "version": "0.2.1",
+  "config_flow": true,
+  "documentation": "https://github.com/kevinglasser911-tech/DISTILLER-PRO-HA",
+  "issue_tracker": "https://github.com/kevinglasser911-tech/DISTILLER-PRO-HA/issues",
+  "codeowners": [
+    "@kevinglasser911-tech"
+  ],
+  "iot_class": "local_polling",
+  "integration_type": "device",
+  "requirements": []
+}

@@ -1,0 +1,70 @@
+name: Validate and publish integration 0.2.1
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: integration-release
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install aiohttp==3.12.15 cairosvg==2.8.2
+      - name: Render brand PNGs
+        run: |
+          mkdir -p custom_components/distiller_pro/brand
+          for name in icon logo; do
+            cairosvg assets/$name.svg -o custom_components/distiller_pro/brand/$name.png
+            cairosvg assets/$name.svg -s 2 -o custom_components/distiller_pro/brand/$name@2x.png
+          done
+      - run: python -m unittest discover -s tests -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brand
+          path: custom_components/distiller_pro/brand/*.png
+  hassfest:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+  publish:
+    needs: [test, hassfest]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: brand
+          path: custom_components/distiller_pro/brand
+      - name: Publish verified integration-only release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v0.2.1
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; not replacing it."
+            exit 0
+          fi
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(python -c 'import json;print(json.load(open("custom_components/distiller_pro/manifest.json"))["version"])')" = "0.2.1"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add custom_components/distiller_pro/brand
+          if ! git diff --cached --quiet; then
+            git commit -m "Add generated integration brand images"
+            git push origin HEAD:main
+          fi
+          (cd custom_components && zip -qr /tmp/distiller_pro.zip distiller_pro)
+          gh release create "$tag" /tmp/distiller_pro.zip --target "$(git rev-parse HEAD)" --title "DISTILLER PRO HA 0.2.1 — test integration" --notes-file CHANGELOG.md --latest
