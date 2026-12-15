@@ -1,4 +1,4 @@
-name: Validate and publish integration 0.2.2
+name: Validate and publish integration 0.2.3
 on:
   push:
     branches: [main]
@@ -59,13 +59,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=v0.2.2
+          tag=v0.2.3
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; not replacing it."
             exit 0
           fi
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(python -c 'import json;print(json.load(open("custom_components/distiller_pro/manifest.json"))["version"])')" = "0.2.2"
+          test "$(python -c 'import json;print(json.load(open("custom_components/distiller_pro/manifest.json"))["version"])')" = "0.2.3"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add custom_components/distiller_pro/brand
@@ -75,4 +75,4 @@ jobs:
           fi
           (cd custom_components && zip -qr /tmp/distiller_pro.zip distiller_pro)
           test -s /tmp/distiller_pro.zip
-          gh release create "$tag" /tmp/distiller_pro.zip --target "$(git rev-parse HEAD)" --title "DISTILLER PRO HA 0.2.2 — test integration" --notes-file CHANGELOG.md --latest
+          gh release create "$tag" /tmp/distiller_pro.zip --target "$(git rev-parse HEAD)" --title "DISTILLER PRO HA 0.2.3 — Показания и диагностика" --notes-file CHANGELOG.md --latest

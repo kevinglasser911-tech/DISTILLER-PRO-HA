@@ -42,7 +42,7 @@ class PackageTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError): api.validate_host(host)
     def test_package(self):
         manifest=json.loads((COMP/'manifest.json').read_text())
-        self.assertEqual(manifest['domain'],COMP.name); self.assertEqual(manifest['version'],'0.2.2')
+        self.assertEqual(manifest['domain'],COMP.name); self.assertEqual(manifest['version'],'0.2.3')
         self.assertEqual(manifest['iot_class'],'local_polling')
         self.assertEqual(list(manifest),['domain','name']+sorted(set(manifest)-{'domain','name'}))
         self.assertTrue((ROOT/'hacs.json').exists())
@@ -72,3 +72,43 @@ class NameTest(unittest.TestCase):
         for bad in [{},{'names':'bad'},{'names':['Куб',None,'Третий']}]:
             self.assertIsNone(mod.channel_names(bad))
             self.assertEqual(mod.entity_label(bad,'t1','Канал 1'),'Канал 1')
+
+
+class ControllerTests(unittest.TestCase):
+    def test_private_hosts(self):
+        for host in ("10.0.0.1", "172.16.0.1", "172.31.255.254", "192.168.1.1"):
+            self.assertEqual(api.validate_host(f" {host} "), host)
+        for host in ("172.15.0.1", "172.32.0.1", "192.0.2.1", "127.0.0.1",
+                     "169.254.1.1", "255.255.255.255", "8.8.8.8", "::1"):
+            with self.subTest(host=host), self.assertRaises(ValueError):
+                api.validate_host(host)
+
+    def test_binary_readings(self):
+        for field in ("alarm", "warning", "fault", "battery_low", "battery_critical"):
+            for value in (0, 1, None, "1", -1, 2, False, 1.0, []):
+                state = {"firmware": "1.1.32", "t1": 21, field: value}
+                result = api.validate_state(dict(schema=1, id="abcdef123456", state=state))
+                expected = value if type(value) is int and value in (0, 1) else None
+                self.assertIs(result["state"][field], expected)
+                self.assertEqual(result["state"]["t1"], 21)
+
+    def test_invalid_response(self):
+        data = dict(schema=1, id="abcdef123456", state={"firmware": "1.1.32"})
+        for change in (dict(schema=True), dict(schema=1.0), dict(id="bad"),
+                       dict(state=None), dict(state={"firmware": " "}), dict(state={})):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                api.validate_state(data | change)
+
+    def test_device_sections(self):
+        tree = ast.parse((COMP / "sensor.py").read_text())
+        metadata = {
+            node.targets[0].id: ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
+        }
+        sensors = {item[0] for item in metadata["DESCRIPTIONS"]}
+        primary = {"t1", "t2", "t3", "battery", "process_seconds", "mode_text"}
+        self.assertEqual(metadata["DIAGNOSTIC_KEYS"], sensors - primary)
+        self.assertEqual(len(metadata["DIAGNOSTIC_KEYS"]), 19)
+        self.assertLessEqual(metadata["ICONS"].keys(), sensors)
+        self.assertTrue(all(icon.startswith("mdi:") for icon in metadata["ICONS"].values()))
